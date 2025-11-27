@@ -1,0 +1,82 @@
+Critical: your Jenkins agent must already have:
+
+aws CLI installed and configured to reach EKS (aws eks update-kubeconfig ... done once).
+
+kubectl installed.
+
+Docker daemon available.
+
+##########################################################################################################
+
+5️⃣ End-to-end step list (what you should actually do)
+
+Here’s the practical “do this in order” version:
+
+In your repo
+
+Add/confirm in app.py:
+
+app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'change_this_secret_key')
+
+
+Add folder k8s/ with:
+
+k8s/deployment.yaml
+
+k8s/service.yaml
+
+Add Jenkinsfile at repo root.
+
+Commit & push to your Git repo.
+
+In AWS
+
+Create / confirm:
+
+ECR repo: fresher-mng.
+
+EKS cluster (and note its name).
+
+RDS MySQL instance (fresher_mng DB).
+
+Ensure security groups / networking let your EKS nodes reach RDS on port 3306.
+
+On the Jenkins agent machine
+
+Install Docker, awscli, kubectl (if not already).
+
+Run once:
+
+aws configure  # OR rely on environment vars/role
+aws eks update-kubeconfig --name <your-eks-cluster-name> --region ap-south-1
+kubectl get nodes   # verify you can see the cluster
+
+
+In the EKS cluster
+
+Create the secret with DB connection string:
+
+kubectl create secret generic fresher-mng-secret \
+  --from-literal=SECRET_KEY='some-super-secret' \
+  --from-literal=SQLALCHEMY_DATABASE_URI='mysql+pymysql://dbuser:dbpass@your-rds-endpoint:3306/fresher_mng'
+
+
+In Jenkins UI
+
+Create credentials aws-creds as username/password (AKI / secret).
+
+Create a Pipeline job pointing to your Git repo (where Jenkinsfile is).
+
+Run the Jenkins pipeline
+
+Stages should pass: Checkout → Build → Push → Deploy.
+
+In AWS console → EKS → Workloads:
+
+You should see fresher-mng Deployment and Pods become Ready.
+
+In AWS console → EKS → Services:
+
+Inspect fresher-mng-service LoadBalancer → grab its external URL.
+
+Hit http://<loadbalancer-dns>/ → your Freshers Management UI should load.
